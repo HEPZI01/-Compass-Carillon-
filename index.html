@@ -934,6 +934,14 @@
       gameState.time = 0;
       completionTime = 0;
 
+      // Reset onboarding prompts on Level 1
+      onboarding.moved = false;
+      onboarding.struck = false;
+      onboarding.dashed = false;
+      onboarding.moveAlpha = 1;
+      onboarding.strikeAlpha = 1;
+      onboarding.dashAlpha = 1;
+
       // Reset transient arrays
       wakeTrail.length = 0;
       dashGhosts.length = 0;
@@ -998,6 +1006,47 @@
       ctx.font = 'italic 13px Georgia, serif';
       ctx.textAlign = 'left';
       ctx.fillText('Chart I — The Calm Lagoon', BORDER_INNER + 16, LOGICAL_HEIGHT - BORDER_INNER - 14);
+      ctx.restore();
+    }
+
+    // Phase 20: Level 1 Diegetic Onboarding Prompts
+    const onboarding = {
+      moved: false,
+      struck: false,
+      dashed: false,
+      moveAlpha: 1,
+      strikeAlpha: 1,
+      dashAlpha: 1,
+    };
+
+    function updateOnboarding(dt) {
+      if (gameState.level !== 1) return;
+      if (Math.hypot(player.vx, player.vy) > 35) onboarding.moved = true;
+      if (player.dashActive) onboarding.dashed = true;
+      if (bells.some((b) => b.ringTimer > 0)) onboarding.struck = true;
+
+      if (onboarding.moved) onboarding.moveAlpha = Math.max(0, onboarding.moveAlpha - dt * 1.6);
+      if (onboarding.struck) onboarding.strikeAlpha = Math.max(0, onboarding.strikeAlpha - dt * 1.6);
+      if (onboarding.dashed) onboarding.dashAlpha = Math.max(0, onboarding.dashAlpha - dt * 1.6);
+    }
+
+    function drawOnboardingPrompts() {
+      if (gameState.level !== 1) return;
+      ctx.save();
+      ctx.font = 'italic 13px Georgia, serif';
+      ctx.textAlign = 'center';
+
+      const prompts = [
+        { text: 'WASD Move', x: player.x, y: player.y + 38, alpha: onboarding.moveAlpha },
+        { text: 'Click Bell', x: 360, y: 334, alpha: onboarding.strikeAlpha },
+        { text: 'Shift Dash', x: player.x + 68, y: player.y - 26, alpha: onboarding.dashAlpha },
+      ];
+
+      for (const p of prompts) {
+        if (p.alpha <= 0.02) continue;
+        ctx.fillStyle = `rgba(27, 50, 73, ${(p.alpha * 0.72).toFixed(3)})`;
+        ctx.fillText(p.text, p.x, p.y);
+      }
       ctx.restore();
     }
 
@@ -1332,6 +1381,7 @@
         updateStrikerPulses(dt);
         updateParticles(dt);
         updateBeacon(dt);
+        updateOnboarding(dt);
       }
     }
 
@@ -1349,6 +1399,7 @@
         drawStrikerPulses();
         drawDashGhosts();
         drawPlayer();
+        drawOnboardingPrompts();
       }
 
       if (gameState.mode === 'win') {
