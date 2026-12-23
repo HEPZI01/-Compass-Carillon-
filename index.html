@@ -83,7 +83,31 @@
       maxSpeed: 240,
       accel: 1050,
       drag: 4.8,
+      aimAngle: -Math.PI / 2,
     };
+
+    // Phase 4: Azimuth Needle & Mouse Aiming
+    const mouse = {
+      x: LOGICAL_WIDTH / 2,
+      y: LOGICAL_HEIGHT / 2 - 80,
+    };
+
+    function updateMousePos(e) {
+      const rect = canvas.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      mouse.x = (e.clientX - rect.left) * (LOGICAL_WIDTH / rect.width);
+      mouse.y = (e.clientY - rect.top) * (LOGICAL_HEIGHT / rect.height);
+    }
+
+    canvas.addEventListener('mousemove', updateMousePos);
+    window.addEventListener('mousemove', updateMousePos);
+
+    function lerpAngle(current, target, t) {
+      let diff = target - current;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      return current + diff * t;
+    }
 
     const keys = {};
     window.addEventListener('keydown', (e) => {
@@ -224,11 +248,33 @@
       if (player.x > maxX) { player.x = maxX; player.vx = 0; }
       if (player.y < minY) { player.y = minY; player.vy = 0; }
       if (player.y > maxY) { player.y = maxY; player.vy = 0; }
+
+      // Smoothly aim brass azimuth needle toward cursor
+      const targetAngle = Math.atan2(mouse.y - player.y, mouse.x - player.x);
+      player.aimAngle = lerpAngle(player.aimAngle, targetAngle, Math.min(1, dt * 16));
     }
 
     function drawPlayer() {
       ctx.save();
       ctx.translate(player.x, player.y);
+
+      // Subtle sighting arc extending ahead of the rig
+      ctx.save();
+      ctx.rotate(player.aimAngle);
+      ctx.strokeStyle = 'rgba(27, 50, 73, 0.28)';
+      ctx.lineWidth = 1.25;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.arc(0, 0, player.radius + 34, -0.38, 0.38);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.beginPath();
+      ctx.moveTo(player.radius + 10, 0);
+      ctx.lineTo(player.radius + 46, 0);
+      ctx.strokeStyle = 'rgba(201, 162, 75, 0.55)';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      ctx.restore();
 
       // Soft ink shadow
       ctx.fillStyle = 'rgba(27, 50, 73, 0.20)';
@@ -253,6 +299,31 @@
       ctx.strokeStyle = 'rgba(27, 50, 73, 0.55)';
       ctx.lineWidth = 1;
       ctx.stroke();
+
+      // Brass azimuth needle
+      ctx.save();
+      ctx.rotate(player.aimAngle);
+      // Forward pointer (brass/crimson tip)
+      ctx.beginPath();
+      ctx.moveTo(player.radius + 10, 0);
+      ctx.lineTo(-2, -4.5);
+      ctx.lineTo(2, 0);
+      ctx.lineTo(-2, 4.5);
+      ctx.closePath();
+      ctx.fillStyle = '#B84A39';
+      ctx.fill();
+      ctx.strokeStyle = '#1B3249';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      // Rear counterweight
+      ctx.beginPath();
+      ctx.moveTo(-player.radius + 3, 0);
+      ctx.lineTo(0, -3);
+      ctx.lineTo(0, 3);
+      ctx.closePath();
+      ctx.fillStyle = '#C9A24B';
+      ctx.fill();
+      ctx.restore();
 
       // Center pivot pin
       ctx.fillStyle = '#1B3249';
