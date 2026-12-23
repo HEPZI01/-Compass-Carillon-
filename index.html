@@ -286,19 +286,34 @@
       if (code === 'KeyM' && !e.repeat) {
         audioEngine.toggleMute();
       }
+      // Phase 22: Instant Restart (R) & Level Switching (1 / 2)
+      if (code === 'Digit1' && !e.repeat) {
+        loadLevel(1);
+        gameState.mode = 'playing';
+        return;
+      }
+      if (code === 'Digit2' && !e.repeat) {
+        loadLevel(2);
+        gameState.mode = 'playing';
+        return;
+      }
+      if (code === 'KeyR' && !e.repeat && gameState.mode !== 'title') {
+        gameState.restartCount += 1;
+        loadLevel(gameState.level);
+        gameState.mode = 'playing';
+        return;
+      }
       if (gameState.mode === 'title' && (code === 'Enter' || code === 'Space')) {
         loadLevel(1);
         gameState.mode = 'playing';
         playGateUnlockChord();
       } else if (gameState.mode === 'playing' && code === 'Space' && !e.repeat) {
         fireStrikerPulse();
-      } else if ((gameState.mode === 'win' || gameState.mode === 'lose') && (code === 'Enter' || code === 'KeyR') && !e.repeat) {
+      } else if ((gameState.mode === 'win' || gameState.mode === 'lose') && code === 'Enter' && !e.repeat) {
         gameState.restartCount += 1;
-        loadLevel(gameState.level);
+        const nextLevel = gameState.mode === 'win' && gameState.level === 1 ? 2 : gameState.level;
+        loadLevel(nextLevel);
         gameState.mode = 'playing';
-      } else if (gameState.mode === 'playing' && code === 'KeyR' && !e.repeat) {
-        gameState.restartCount += 1;
-        loadLevel(gameState.level);
       }
     });
     window.addEventListener('keyup', (e) => {
