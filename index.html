@@ -249,7 +249,22 @@
       batteryRechargeRate: 34,
       batteryDrainRate: 72,
       rechargeSpeedThreshold: 35,
+      // Phase 25 & 26: Magnetic Deflection & Hull Integrity
+      hull: 3,
+      maxHull: 3,
+      invulnTimer: 0,
+      inStormField: false,
     };
+
+    // Phase 26 & 28: Juice (damage flash + screen shake)
+    let damageFlash = 0;
+    let shakeTimer = 0;
+    let shakeMagnitude = 0;
+
+    function triggerShake(magnitude = 5, duration = 0.18) {
+      shakeMagnitude = Math.max(shakeMagnitude, magnitude);
+      shakeTimer = Math.max(shakeTimer, duration);
+    }
 
     // Phase 4: Azimuth Needle & Mouse Aiming
     const mouse = {
@@ -972,6 +987,11 @@
       player.activeCell = 0;
       player.dashActive = false;
       player.sputterTimer = 0;
+      player.hull = player.maxHull;
+      player.invulnTimer = 0;
+      player.inStormField = false;
+      damageFlash = 0;
+      shakeTimer = 0;
 
       // Populate level layout
       bells.length = 0;
@@ -1067,8 +1087,16 @@
       }
     }
 
-    // Phase 23 & 24: Declination Storms (Patrol + Telegraph)
+    // Phase 23, 24, 25, 26: Declination Storms (Patrol, Telegraph, Deflection, Damage)
     function updateStorms(dt) {
+      if (player.invulnTimer > 0) {
+        player.invulnTimer = Math.max(0, player.invulnTimer - dt);
+      }
+      if (damageFlash > 0) {
+        damageFlash = Math.max(0, damageFlash - dt * 2.4);
+      }
+      player.inStormField = false;
+
       for (const s of storms) {
         s.angle += dt * (s.state === 'active' ? 3.2 : 1.1);
         if (s.state === 'telegraph') {
@@ -1090,6 +1118,38 @@
           } else {
             s.x += (dx / dist) * s.speed * dt;
             s.y += (dy / dist) * s.speed * dt;
+          }
+        }
+
+        // Only apply field deflection & damage while actively playing
+        if (gameState.mode !== 'playing') continue;
+
+        const pdx = player.x - s.x;
+        const pdy = player.y - s.y;
+        const pdist = Math.hypot(pdx, pdy);
+
+        // Phase 25: Magnetic Needle Deflection (±25° sine wobble)
+        if (pdist < s.outerRadius + player.radius) {
+          player.inStormField = true;
+          const wobble = Math.sin(gameState.time * 18) * ((25 * Math.PI) / 180) * dt * 6;
+          player.aimAngle += wobble;
+        }
+
+        // Phase 26: Storm Core Collision & Hull Damage
+        if (pdist < s.radius + player.radius && player.invulnTimer <= 0) {
+          const nx = pdist > 1e-4 ? pdx / pdist : 0;
+          const ny = pdist > 1e-4 ? pdy / pdist : -1;
+          player.vx = nx * 360;
+          player.vy = ny * 360;
+          player.hull -= 1;
+          player.invulnTimer = 1.2;
+          damageFlash = 0.85;
+          playStormHit();
+          triggerShake(8, 0.28);
+          spawnRipple(player.x, player.y, player.radius, player.radius + 48, '#B8423A', 0.45);
+          if (player.hull <= 0) {
+            player.hull = 0;
+            gameState.mode = 'lose';
           }
         }
       }
