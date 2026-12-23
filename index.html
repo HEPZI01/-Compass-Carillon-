@@ -404,6 +404,81 @@
       ctx.restore();
     }
 
+    // Phase 11: Bell Node Data Structure & Rendering
+    const bells = [
+      { id: 0, x: 240, y: 170, note: 'C', radius: 26, ringTimer: 0, maxRingTime: 4.5 },
+      { id: 1, x: 720, y: 170, note: 'E', radius: 26, ringTimer: 0, maxRingTime: 4.5 },
+      { id: 2, x: 240, y: 375, note: 'G', radius: 26, ringTimer: 0, maxRingTime: 4.5 },
+      { id: 3, x: 720, y: 375, note: 'B', radius: 26, ringTimer: 0, maxRingTime: 4.5 },
+    ];
+
+    function updateBells(dt) {
+      for (const bell of bells) {
+        if (bell.ringTimer > 0) {
+          bell.ringTimer = Math.max(0, bell.ringTimer - dt);
+        }
+      }
+    }
+
+    function drawBells() {
+      ctx.save();
+      for (const bell of bells) {
+        ctx.save();
+        ctx.translate(bell.x, bell.y);
+
+        // Subtle resonant halo when ringing
+        if (bell.ringTimer > 0) {
+          const ratio = bell.ringTimer / bell.maxRingTime;
+          ctx.strokeStyle = `rgba(64, 178, 168, ${(ratio * 0.65).toFixed(3)})`;
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(0, 0, bell.radius + 8 + (1 - ratio) * 14, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        // Soft ink shadow
+        ctx.fillStyle = 'rgba(27, 50, 73, 0.16)';
+        ctx.beginPath();
+        ctx.arc(2, 3, bell.radius, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Outer concentric brass circle
+        ctx.fillStyle = '#C9A24B';
+        ctx.strokeStyle = '#1B3249';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, bell.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Middle parchment ring
+        ctx.fillStyle = '#F7EED7';
+        ctx.strokeStyle = '#1B3249';
+        ctx.lineWidth = 1.25;
+        ctx.beginPath();
+        ctx.arc(0, 0, bell.radius - 5.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Inner brass bezel
+        ctx.strokeStyle = '#9A762A';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, bell.radius - 10, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Center letter note (C, E, G, B)
+        ctx.fillStyle = '#1B3249';
+        ctx.font = 'bold 18px Georgia, serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(bell.note, 0, 1);
+
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+
     function drawParchmentBackground() {
       // Base aged nautical parchment fill
       ctx.fillStyle = '#EEDCB8';
@@ -727,6 +802,7 @@
         updatePlayer(dt);
         updateWake(dt);
         updateDashGhosts(dt);
+        updateBells(dt);
       }
     }
 
@@ -734,6 +810,7 @@
       drawParchmentBackground();
 
       if (gameState.mode === 'playing') {
+        drawBells();
         drawWake();
         drawDashGhosts();
         drawPlayer();
