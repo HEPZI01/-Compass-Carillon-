@@ -1008,6 +1008,40 @@
           },
         ];
         beacon = { x: LOGICAL_WIDTH / 2, y: 74, radius: 22, angle: 0 };
+
+        // Phase 23: Declination Storms for Level 2
+        storms = [
+          {
+            x: 290,
+            y: 375,
+            radius: 30,
+            outerRadius: 96,
+            path: [
+              { x: 290, y: 375 },
+              { x: 670, y: 375 },
+            ],
+            pathIndex: 1,
+            speed: 140,
+            state: 'telegraph',
+            timer: 2.0,
+            angle: 0,
+          },
+          {
+            x: 660,
+            y: 225,
+            radius: 28,
+            outerRadius: 92,
+            path: [
+              { x: 660, y: 225 },
+              { x: 300, y: 225 },
+            ],
+            pathIndex: 1,
+            speed: 155,
+            state: 'telegraph',
+            timer: 2.0,
+            angle: 0,
+          },
+        ];
       } else {
         // Level 1 — The Calm Lagoon
         player.x = LOGICAL_WIDTH / 2;
@@ -1031,6 +1065,103 @@
         ];
         beacon = { x: LOGICAL_WIDTH / 2, y: 78, radius: 22, angle: 0 };
       }
+    }
+
+    // Phase 23 & 24: Declination Storms (Patrol + Telegraph)
+    function updateStorms(dt) {
+      for (const s of storms) {
+        s.angle += dt * (s.state === 'active' ? 3.2 : 1.1);
+        if (s.state === 'telegraph') {
+          s.timer -= dt;
+          if (s.timer <= 0) {
+            s.state = 'active';
+          }
+        } else {
+          const target = s.path[s.pathIndex];
+          const dx = target.x - s.x;
+          const dy = target.y - s.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist < 4) {
+            s.x = target.x;
+            s.y = target.y;
+            s.pathIndex = (s.pathIndex + 1) % s.path.length;
+            s.state = 'telegraph';
+            s.timer = 2.0;
+          } else {
+            s.x += (dx / dist) * s.speed * dt;
+            s.y += (dy / dist) * s.speed * dt;
+          }
+        }
+      }
+    }
+
+    function drawStorms() {
+      if (storms.length === 0) return;
+      ctx.save();
+      for (const s of storms) {
+        // Phase 24: Pulsing dashed crimson warning path during telegraph
+        if (s.state === 'telegraph') {
+          const target = s.path[s.pathIndex];
+          const pulse = 0.35 + 0.45 * Math.abs(Math.sin(gameState.time * 5));
+          ctx.save();
+          ctx.strokeStyle = `rgba(184, 66, 58, ${pulse.toFixed(3)})`;
+          ctx.lineWidth = 2.5;
+          ctx.setLineDash([8, 8]);
+          ctx.beginPath();
+          ctx.moveTo(s.x, s.y);
+          ctx.lineTo(target.x, target.y);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.beginPath();
+          ctx.arc(target.x, target.y, s.radius * 0.55, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        ctx.save();
+        ctx.translate(s.x, s.y);
+
+        // Outer magnetic deflection field
+        const fieldGrad = ctx.createRadialGradient(0, 0, s.radius * 0.5, 0, 0, s.outerRadius);
+        fieldGrad.addColorStop(0, 'rgba(184, 66, 58, 0.24)');
+        fieldGrad.addColorStop(1, 'rgba(184, 66, 58, 0)');
+        ctx.fillStyle = fieldGrad;
+        ctx.beginPath();
+        ctx.arc(0, 0, s.outerRadius, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Swirling crimson ink vortex
+        ctx.rotate(s.angle);
+        ctx.fillStyle = 'rgba(184, 66, 58, 0.28)';
+        ctx.strokeStyle = '#B8423A';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, s.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Rotating compass hash marks
+        for (let i = 0; i < 8; i++) {
+          const a = (i * Math.PI) / 4;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(a) * (s.radius - 7), Math.sin(a) * (s.radius - 7));
+          ctx.lineTo(Math.cos(a) * (s.radius + 5), Math.sin(a) * (s.radius + 5));
+          ctx.stroke();
+        }
+
+        // Inner swirling eye
+        ctx.strokeStyle = 'rgba(120, 32, 26, 0.85)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, s.radius * 0.45, 0.3, Math.PI * 1.45);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(0, 0, s.radius * 0.22, Math.PI, Math.PI * 2.2);
+        ctx.stroke();
+
+        ctx.restore();
+      }
+      ctx.restore();
     }
 
     // Phase 19: Level 1 Cartographer Guide Lines (The Calm Lagoon)
@@ -1431,6 +1562,7 @@
         updateGates(dt);
         updateStrikerPulses(dt);
         updateParticles(dt);
+        updateStorms(dt);
         updateBeacon(dt);
         updateOnboarding(dt);
       }
@@ -1445,6 +1577,7 @@
         drawHarmonicLinks();
         drawGates();
         drawBells();
+        drawStorms();
         drawParticles();
         drawWake();
         drawStrikerPulses();
