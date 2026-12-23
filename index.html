@@ -1292,6 +1292,111 @@
       ctx.restore();
     }
 
+    // Phase 27: Brass Instrument HUD
+    function drawHUD() {
+      ctx.save();
+
+      // Top-Left: Chart label + active gate chord note badges
+      const chartLabel = gameState.level === 2 ? 'CHART II' : 'CHART I';
+      ctx.fillStyle = 'rgba(238, 220, 184, 0.88)';
+      ctx.strokeStyle = '#1B3249';
+      ctx.lineWidth = 1.5;
+      ctx.fillRect(BORDER_INNER + 10, BORDER_INNER + 10, 178, 38);
+      ctx.strokeRect(BORDER_INNER + 10, BORDER_INNER + 10, 178, 38);
+
+      ctx.fillStyle = '#1B3249';
+      ctx.font = 'bold 13px Georgia, serif';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(chartLabel, BORDER_INNER + 20, BORDER_INNER + 29);
+
+      const activeGate = gates.find((g) => !g.unlocked);
+      if (activeGate) {
+        const badgeStart = BORDER_INNER + 96;
+        activeGate.requiredNotes.forEach((note, idx) => {
+          const isRinging = bells.some((b) => b.note === note && b.ringTimer > 0);
+          const bx = badgeStart + idx * 22;
+          const by = BORDER_INNER + 29;
+          ctx.fillStyle = isRinging ? '#47A89A' : '#F7EED7';
+          ctx.strokeStyle = '#1B3249';
+          ctx.lineWidth = 1.25;
+          ctx.beginPath();
+          ctx.arc(bx, by, 9, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = isRinging ? '#F7EED7' : '#1B3249';
+          ctx.font = 'bold 10px Georgia, serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(note, bx, by + 0.5);
+        });
+      }
+
+      // Top-Right: 3 Hull diamond pips + compact timer (left of mute button)
+      const hudRight = LOGICAL_WIDTH - 92;
+      ctx.fillStyle = 'rgba(238, 220, 184, 0.88)';
+      ctx.strokeStyle = '#1B3249';
+      ctx.lineWidth = 1.5;
+      ctx.fillRect(hudRight - 140, BORDER_INNER + 10, 140, 38);
+      ctx.strokeRect(hudRight - 140, BORDER_INNER + 10, 140, 38);
+
+      for (let i = 0; i < player.maxHull; i++) {
+        const dx = hudRight - 122 + i * 22;
+        const dy = BORDER_INNER + 29;
+        ctx.save();
+        ctx.translate(dx, dy);
+        ctx.rotate(Math.PI / 4);
+        ctx.fillStyle = i < player.hull ? '#B8423A' : 'rgba(27, 50, 73, 0.16)';
+        ctx.strokeStyle = '#1B3249';
+        ctx.lineWidth = 1.2;
+        ctx.fillRect(-5.5, -5.5, 11, 11);
+        ctx.strokeRect(-5.5, -5.5, 11, 11);
+        ctx.restore();
+      }
+
+      ctx.fillStyle = '#1B3249';
+      ctx.font = 'bold 13px Georgia, serif';
+      ctx.textAlign = 'right';
+      ctx.fillText(`${gameState.time.toFixed(1)}s`, hudRight - 12, BORDER_INNER + 29);
+
+      // Bottom-Center: Dual-Battery Gauge (two segmented brass capsules)
+      const gaugeY = LOGICAL_HEIGHT - BORDER_INNER - 24;
+      const capW = 92;
+      const capH = 12;
+      const gap = 14;
+      [0, 1].forEach((idx) => {
+        const x = idx === 0 ? LOGICAL_WIDTH / 2 - capW - gap / 2 : LOGICAL_WIDTH / 2 + gap / 2;
+        const pct = Math.max(0, Math.min(1, player.batteries[idx] / 100));
+
+        ctx.fillStyle = 'rgba(27, 50, 73, 0.18)';
+        ctx.fillRect(x, gaugeY - capH / 2, capW, capH);
+
+        ctx.fillStyle = player.sputterTimer > 0
+          ? '#B8423A'
+          : idx === 0
+            ? '#47A89A'
+            : '#C9A24B';
+        ctx.fillRect(x, gaugeY - capH / 2, capW * pct, capH);
+
+        ctx.strokeStyle = '#1B3249';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(x, gaugeY - capH / 2, capW, capH);
+
+        // Segment ticks
+        ctx.beginPath();
+        for (let s = 1; s < 4; s++) {
+          const sx = x + (capW * s) / 4;
+          ctx.moveTo(sx, gaugeY - capH / 2);
+          ctx.lineTo(sx, gaugeY + capH / 2);
+        }
+        ctx.strokeStyle = 'rgba(27, 50, 73, 0.45)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      });
+
+      ctx.restore();
+    }
+
     function drawParchmentBackground() {
       // Base aged nautical parchment fill
       ctx.fillStyle = '#EEDCB8';
@@ -1613,8 +1718,11 @@
 
     function update(dt) {
       gameState.dt = dt;
-      gameState.time += dt;
+      if (shakeTimer > 0) {
+        shakeTimer = Math.max(0, shakeTimer - dt);
+      }
       if (gameState.mode === 'playing') {
+        gameState.time += dt;
         updatePlayer(dt);
         updateWake(dt);
         updateDashGhosts(dt);
@@ -1629,6 +1737,12 @@
     }
 
     function render() {
+      ctx.save();
+      if (shakeTimer > 0) {
+        const mag = shakeMagnitude * (shakeTimer / 0.25);
+        ctx.translate((Math.random() - 0.5) * mag * 2, (Math.random() - 0.5) * mag * 2);
+      }
+
       drawParchmentBackground();
 
       if (gameState.mode === 'playing') {
@@ -1644,6 +1758,34 @@
         drawDashGhosts();
         drawPlayer();
         drawOnboardingPrompts();
+        drawHUD();
+      }
+
+      // Phase 26: Crimson border flash on storm damage
+      if (damageFlash > 0) {
+        ctx.save();
+        ctx.strokeStyle = `rgba(184, 66, 58, ${damageFlash.toFixed(3)})`;
+        ctx.lineWidth = 14;
+        ctx.strokeRect(7, 7, LOGICAL_WIDTH - 14, LOGICAL_HEIGHT - 14);
+        ctx.restore();
+      }
+
+      if (gameState.mode === 'lose') {
+        drawStorms();
+        ctx.save();
+        ctx.fillStyle = 'rgba(238, 220, 184, 0.92)';
+        ctx.fillRect(LOGICAL_WIDTH / 2 - 220, LOGICAL_HEIGHT / 2 - 78, 440, 156);
+        ctx.strokeStyle = '#B8423A';
+        ctx.lineWidth = 2.5;
+        ctx.strokeRect(LOGICAL_WIDTH / 2 - 220, LOGICAL_HEIGHT / 2 - 78, 440, 156);
+        ctx.fillStyle = '#B8423A';
+        ctx.textAlign = 'center';
+        ctx.font = 'bold 30px Georgia, serif';
+        ctx.fillText('LOST TO DECLINATION', LOGICAL_WIDTH / 2, LOGICAL_HEIGHT / 2 - 18);
+        ctx.fillStyle = '#1B3249';
+        ctx.font = 'italic 15px Georgia, serif';
+        ctx.fillText('Press R or Enter to restart chart', LOGICAL_WIDTH / 2, LOGICAL_HEIGHT / 2 + 24);
+        ctx.restore();
       }
 
       if (gameState.mode === 'win') {
@@ -1680,6 +1822,7 @@
       }
 
       drawMuteButton();
+      ctx.restore();
     }
 
     let lastTimestamp = 0;
