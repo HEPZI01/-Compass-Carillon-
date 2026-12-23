@@ -643,6 +643,104 @@
       ctx.restore();
     }
 
+    // Phase 14: Acoustic Gate Data & Rendering
+    let gates = [
+      {
+        id: 0,
+        x1: 350,
+        y1: 145,
+        x2: 610,
+        y2: 145,
+        requiredNotes: ['C', 'E', 'G'],
+        unlocked: false,
+        unlockAnim: 0,
+      },
+    ];
+
+    function drawGates() {
+      ctx.save();
+      for (const gate of gates) {
+        const dx = gate.x2 - gate.x1;
+        const dy = gate.y2 - gate.y1;
+        const len = Math.hypot(dx, dy) || 1;
+        const nx = -dy / len;
+        const ny = dx / len;
+        const mx = (gate.x1 + gate.x2) / 2;
+        const my = (gate.y1 + gate.y2) / 2;
+
+        if (gate.unlocked) {
+          // Faint open sea-lane indicator
+          const alpha = Math.max(0.14, 0.55 * (1 - gate.unlockAnim));
+          ctx.strokeStyle = `rgba(71, 168, 154, ${alpha.toFixed(3)})`;
+          ctx.lineWidth = 1.5;
+          ctx.setLineDash([6, 8]);
+          ctx.beginPath();
+          ctx.moveTo(gate.x1, gate.y1);
+          ctx.lineTo(gate.x2, gate.y2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          continue;
+        }
+
+        // Etched double ink lines
+        const offset = 3.5;
+        ctx.strokeStyle = '#1B3249';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(gate.x1 + nx * offset, gate.y1 + ny * offset);
+        ctx.lineTo(gate.x2 + nx * offset, gate.y2 + ny * offset);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(gate.x1 - nx * offset, gate.y1 - ny * offset);
+        ctx.lineTo(gate.x2 - nx * offset, gate.y2 - ny * offset);
+        ctx.stroke();
+
+        // Brass anchor pylons
+        [
+          [gate.x1, gate.y1],
+          [gate.x2, gate.y2],
+        ].forEach(([px, py]) => {
+          ctx.fillStyle = '#C9A24B';
+          ctx.strokeStyle = '#1B3249';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(px, py, 7, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        });
+
+        // Glowing note glyphs showing required chord
+        const count = gate.requiredNotes.length;
+        const spacing = 28;
+        const startOffset = -((count - 1) * spacing) / 2;
+        const pulse = 0.72 + 0.28 * Math.sin(gameState.time * 4.2);
+
+        gate.requiredNotes.forEach((note, idx) => {
+          const tx = mx + (dx / len) * (startOffset + idx * spacing);
+          const ty = my + (dy / len) * (startOffset + idx * spacing);
+          const isRinging = bells.some((b) => b.note === note && b.ringTimer > 0);
+
+          ctx.fillStyle = isRinging
+            ? '#47A89A'
+            : `rgba(238, 220, 184, 0.96)`;
+          ctx.strokeStyle = isRinging ? '#1B3249' : `rgba(201, 162, 75, ${pulse.toFixed(3)})`;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(tx, ty, 11, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = isRinging ? '#F7EED7' : '#1B3249';
+          ctx.font = 'bold 12px Georgia, serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(note, tx, ty + 0.5);
+        });
+      }
+      ctx.restore();
+    }
+
     function drawParchmentBackground() {
       // Base aged nautical parchment fill
       ctx.fillStyle = '#EEDCB8';
@@ -976,6 +1074,7 @@
       drawParchmentBackground();
 
       if (gameState.mode === 'playing') {
+        drawGates();
         drawBells();
         drawParticles();
         drawWake();
