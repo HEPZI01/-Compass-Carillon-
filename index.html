@@ -974,6 +974,33 @@
       beacon = { x: LOGICAL_WIDTH / 2, y: 78, radius: 22, angle: 0 };
     }
 
+    // Phase 19: Level 1 Cartographer Guide Lines (The Calm Lagoon)
+    function drawLevelGuides() {
+      if (gameState.level !== 1) return;
+      ctx.save();
+      ctx.strokeStyle = 'rgba(27, 50, 73, 0.19)';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([5, 7]);
+
+      // Start -> C -> E -> G -> Gate -> Beacon
+      ctx.beginPath();
+      ctx.moveTo(LOGICAL_WIDTH / 2, 435);
+      ctx.lineTo(360, 290);
+      ctx.lineTo(480, 245);
+      ctx.lineTo(600, 290);
+      ctx.lineTo(LOGICAL_WIDTH / 2, 150);
+      ctx.lineTo(beacon.x, beacon.y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Faint chart subtitle
+      ctx.fillStyle = 'rgba(27, 50, 73, 0.42)';
+      ctx.font = 'italic 13px Georgia, serif';
+      ctx.textAlign = 'left';
+      ctx.fillText('Chart I — The Calm Lagoon', BORDER_INNER + 16, LOGICAL_HEIGHT - BORDER_INNER - 14);
+      ctx.restore();
+    }
+
     function drawParchmentBackground() {
       // Base aged nautical parchment fill
       ctx.fillStyle = '#EEDCB8';
@@ -1312,6 +1339,7 @@
       drawParchmentBackground();
 
       if (gameState.mode === 'playing') {
+        drawLevelGuides();
         drawBeacon();
         drawHarmonicLinks();
         drawGates();
