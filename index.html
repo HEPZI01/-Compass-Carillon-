@@ -289,6 +289,8 @@
       if (gameState.mode === 'title' && (code === 'Enter' || code === 'Space')) {
         gameState.mode = 'playing';
         playGateUnlockChord();
+      } else if (gameState.mode === 'playing' && code === 'Space' && !e.repeat) {
+        fireStrikerPulse();
       }
     });
     window.addEventListener('keyup', (e) => {
@@ -309,6 +311,8 @@
       if (gameState.mode === 'title' && e.button === 0) {
         gameState.mode = 'playing';
         playGateUnlockChord();
+      } else if (gameState.mode === 'playing' && e.button === 0) {
+        fireStrikerPulse();
       }
     });
     window.addEventListener('mouseup', (e) => {
@@ -473,6 +477,98 @@
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(bell.note, 0, 1);
+
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+
+    // Phase 12: Azimuth Striker Pulse
+    const strikerPulses = [];
+    const STRIKER_RANGE = 115;
+    const STRIKER_HALF_ANGLE = 0.42; // cone half-angle in radians
+
+    function fireStrikerPulse() {
+      const pulse = {
+        x: player.x,
+        y: player.y,
+        angle: player.aimAngle,
+        range: STRIKER_RANGE,
+        halfAngle: STRIKER_HALF_ANGLE,
+        life: 0.24,
+        maxLife: 0.24,
+        hitBell: false,
+      };
+      strikerPulses.push(pulse);
+
+      // Check cone/ray intersection against each bell
+      for (const bell of bells) {
+        const dx = bell.x - player.x;
+        const dy = bell.y - player.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist <= STRIKER_RANGE + bell.radius) {
+          const angleToBell = Math.atan2(dy, dx);
+          let diff = angleToBell - player.aimAngle;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          const angularAllowance = STRIKER_HALF_ANGLE + Math.atan2(bell.radius, Math.max(dist, 1));
+          if (Math.abs(diff) <= angularAllowance) {
+            bell.ringTimer = bell.maxRingTime;
+            pulse.hitBell = true;
+            audioEngine.playBell(`${bell.note}4`, 1.75, 0.16);
+          }
+        }
+      }
+    }
+
+    function updateStrikerPulses(dt) {
+      for (let i = strikerPulses.length - 1; i >= 0; i--) {
+        strikerPulses[i].life -= dt;
+        if (strikerPulses[i].life <= 0) {
+          strikerPulses.splice(i, 1);
+        }
+      }
+    }
+
+    function drawStrikerPulses() {
+      if (strikerPulses.length === 0) return;
+      ctx.save();
+      for (const p of strikerPulses) {
+        const t = 1 - p.life / p.maxLife;
+        const alpha = (1 - t) * 0.72;
+        const currentRadius = player.radius + (p.range - player.radius) * Math.min(1, t * 1.15);
+
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.angle);
+
+        // Filled acoustic cone wave
+        ctx.fillStyle = p.hitBell
+          ? `rgba(64, 178, 168, ${(alpha * 0.28).toFixed(3)})`
+          : `rgba(201, 162, 75, ${(alpha * 0.22).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.arc(0, 0, currentRadius, -p.halfAngle, p.halfAngle);
+        ctx.closePath();
+        ctx.fill();
+
+        // Crisp leading acoustic arc
+        ctx.strokeStyle = p.hitBell
+          ? `rgba(64, 178, 168, ${alpha.toFixed(3)})`
+          : `rgba(27, 50, 73, ${(alpha * 0.85).toFixed(3)})`;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, currentRadius, -p.halfAngle, p.halfAngle);
+        ctx.stroke();
+
+        // Secondary trailing ripple
+        if (currentRadius > player.radius + 16) {
+          ctx.strokeStyle = `rgba(201, 162, 75, ${(alpha * 0.65).toFixed(3)})`;
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.arc(0, 0, currentRadius - 14, -p.halfAngle * 0.85, p.halfAngle * 0.85);
+          ctx.stroke();
+        }
 
         ctx.restore();
       }
@@ -803,6 +899,7 @@
         updateWake(dt);
         updateDashGhosts(dt);
         updateBells(dt);
+        updateStrikerPulses(dt);
       }
     }
 
@@ -812,6 +909,7 @@
       if (gameState.mode === 'playing') {
         drawBells();
         drawWake();
+        drawStrikerPulses();
         drawDashGhosts();
         drawPlayer();
       }
