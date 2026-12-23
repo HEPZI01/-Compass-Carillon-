@@ -153,6 +153,49 @@
     const WAKE_MAX_POINTS = 28;
     let wakeSampleTimer = 0;
 
+    // Phase 8: Dash Afterimage Ghosts
+    const dashGhosts = [];
+    let ghostSampleTimer = 0;
+
+    function updateDashGhosts(dt) {
+      if (player.dashActive) {
+        ghostSampleTimer += dt;
+        if (ghostSampleTimer >= 0.028) {
+          ghostSampleTimer = 0;
+          dashGhosts.push({
+            x: player.x,
+            y: player.y,
+            angle: player.aimAngle,
+            alpha: 0.65,
+          });
+        }
+      }
+      for (let i = dashGhosts.length - 1; i >= 0; i--) {
+        dashGhosts[i].alpha -= dt * 2.8;
+        if (dashGhosts[i].alpha <= 0) {
+          dashGhosts.splice(i, 1);
+        }
+      }
+    }
+
+    function drawDashGhosts() {
+      if (dashGhosts.length === 0) return;
+      ctx.save();
+      for (const g of dashGhosts) {
+        ctx.save();
+        ctx.translate(g.x, g.y);
+        ctx.strokeStyle = `rgba(64, 178, 168, ${g.alpha.toFixed(3)})`;
+        ctx.fillStyle = `rgba(64, 178, 168, ${(g.alpha * 0.28).toFixed(3)})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, player.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+
     function updateWake(dt) {
       wakeSampleTimer += dt;
       if (wakeSampleTimer >= 0.025) {
@@ -376,6 +419,62 @@
       ctx.save();
       ctx.translate(player.x, player.y);
 
+      // Phase 8: Two miniature curved battery arcs around the player rig
+      const arcRadius = player.radius + 7.5;
+      const cellA = player.batteries[0] / 100;
+      const cellB = player.batteries[1] / 100;
+      const arcSpan = Math.PI * 0.62;
+
+      // Cell A track (left arc)
+      ctx.lineWidth = 3;
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = 'rgba(27, 50, 73, 0.18)';
+      ctx.beginPath();
+      ctx.arc(0, 0, arcRadius, Math.PI - arcSpan / 2, Math.PI + arcSpan / 2);
+      ctx.stroke();
+      if (cellA > 0) {
+        ctx.strokeStyle = player.sputterTimer > 0 ? '#B84A39' : '#3C9E95';
+        ctx.beginPath();
+        ctx.arc(0, 0, arcRadius, Math.PI + arcSpan / 2 - arcSpan * cellA, Math.PI + arcSpan / 2);
+        ctx.stroke();
+      }
+
+      // Cell B track (right arc)
+      ctx.strokeStyle = 'rgba(27, 50, 73, 0.18)';
+      ctx.beginPath();
+      ctx.arc(0, 0, arcRadius, -arcSpan / 2, arcSpan / 2);
+      ctx.stroke();
+      if (cellB > 0) {
+        ctx.strokeStyle = player.sputterTimer > 0 ? '#B84A39' : '#C9A24B';
+        ctx.beginPath();
+        ctx.arc(0, 0, arcRadius, -arcSpan / 2, -arcSpan / 2 + arcSpan * cellB);
+        ctx.stroke();
+      }
+      ctx.lineCap = 'butt';
+
+      // Phase 8: Brass thruster burst while dashing
+      if (player.dashActive) {
+        ctx.save();
+        ctx.rotate(player.aimAngle + Math.PI);
+        const flicker = 0.85 + Math.random() * 0.35;
+        ctx.fillStyle = 'rgba(201, 162, 75, 0.72)';
+        ctx.beginPath();
+        ctx.moveTo(player.radius - 1, -6);
+        ctx.lineTo(player.radius + 22 * flicker, 0);
+        ctx.lineTo(player.radius - 1, 6);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = 'rgba(64, 196, 184, 0.80)';
+        ctx.beginPath();
+        ctx.moveTo(player.radius, -3.5);
+        ctx.lineTo(player.radius + 14 * flicker, 0);
+        ctx.lineTo(player.radius, 3.5);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
       // Subtle sighting arc extending ahead of the rig
       ctx.save();
       ctx.rotate(player.aimAngle);
@@ -458,6 +557,7 @@
       if (gameState.mode === 'playing') {
         updatePlayer(dt);
         updateWake(dt);
+        updateDashGhosts(dt);
       }
     }
 
@@ -466,6 +566,7 @@
 
       if (gameState.mode === 'playing') {
         drawWake();
+        drawDashGhosts();
         drawPlayer();
       }
 
