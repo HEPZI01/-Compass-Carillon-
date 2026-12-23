@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Compass Carillon</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background-color: #141A21;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      font-family: Georgia, "Times New Roman", serif;
+    }
+
+    .chart-frame {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100%;
+      padding: 16px;
+    }
+
+    canvas#gameCanvas {
+      width: min(96vw, calc(96vh * 16 / 9), 960px);
+      height: auto;
+      aspect-ratio: 16 / 9;
+      display: block;
+      border-radius: 3px;
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(201, 162, 75, 0.25);
+      background-color: #EEDCB8;
+    }
+  </style>
+</head>
+<body>
+  <div class="chart-frame">
+    <canvas id="gameCanvas" width="960" height="540"></canvas>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    const LOGICAL_WIDTH = 960;
+    const LOGICAL_HEIGHT = 540;
+    const BORDER_OUTER = 18;
+    const BORDER_INNER = 26;
+
+    function drawParchmentBackground() {
+      // Base aged nautical parchment fill
+      ctx.fillStyle = '#EEDCB8';
+      ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+
+      // Subtle radial aging vignette
+      const vignette = ctx.createRadialGradient(
+        LOGICAL_WIDTH / 2,
+        LOGICAL_HEIGHT / 2,
+        LOGICAL_HEIGHT * 0.3,
+        LOGICAL_WIDTH / 2,
+        LOGICAL_HEIGHT / 2,
+        LOGICAL_WIDTH * 0.65
+      );
+      vignette.addColorStop(0, 'rgba(255, 248, 230, 0.22)');
+      vignette.addColorStop(1, 'rgba(130, 96, 52, 0.18)');
+      ctx.fillStyle = vignette;
+      ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+
+      // Faint compass-grid overlay
+      ctx.save();
+      ctx.strokeStyle = 'rgba(27, 50, 73, 0.10)';
+      ctx.lineWidth = 1;
+
+      const gridStep = 60;
+      for (let x = BORDER_INNER + gridStep; x < LOGICAL_WIDTH - BORDER_INNER; x += gridStep) {
+        ctx.beginPath();
+        ctx.moveTo(x, BORDER_INNER);
+        ctx.lineTo(x, LOGICAL_HEIGHT - BORDER_INNER);
+        ctx.stroke();
+      }
+      for (let y = BORDER_INNER + gridStep; y < LOGICAL_HEIGHT - BORDER_INNER; y += gridStep) {
+        ctx.beginPath();
+        ctx.moveTo(BORDER_INNER, y);
+        ctx.lineTo(LOGICAL_WIDTH - BORDER_INNER, y);
+        ctx.stroke();
+      }
+
+      // Faint central compass rose circles & rhumb rays
+      const cx = LOGICAL_WIDTH / 2;
+      const cy = LOGICAL_HEIGHT / 2;
+      ctx.strokeStyle = 'rgba(27, 50, 73, 0.12)';
+      [90, 180, 270].forEach((r) => {
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.stroke();
+      });
+
+      for (let i = 0; i < 16; i++) {
+        const angle = (i * Math.PI) / 8;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(angle) * 24, cy + Math.sin(angle) * 24);
+        ctx.lineTo(cx + Math.cos(angle) * 320, cy + Math.sin(angle) * 320);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Double-line ink border (#1B3249)
+      ctx.save();
+      ctx.strokeStyle = '#1B3249';
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(
+        BORDER_OUTER,
+        BORDER_OUTER,
+        LOGICAL_WIDTH - BORDER_OUTER * 2,
+        LOGICAL_HEIGHT - BORDER_OUTER * 2
+      );
+
+      ctx.lineWidth = 1;
+      ctx.strokeRect(
+        BORDER_INNER,
+        BORDER_INNER,
+        LOGICAL_WIDTH - BORDER_INNER * 2,
+        LOGICAL_HEIGHT - BORDER_INNER * 2
+      );
+      ctx.restore();
+    }
+
+    drawParchmentBackground();
+  </script>
+</body>
+</html>
