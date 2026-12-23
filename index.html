@@ -424,20 +424,86 @@
       }
     }
 
+    // Phase 13: Particles (ink-ripple rings, bursts)
+    const particles = [];
+
+    function spawnRipple(x, y, startRadius, endRadius, color = '#1B3249', duration = 0.75) {
+      particles.push({
+        type: 'ripple',
+        x,
+        y,
+        r: startRadius,
+        endR: endRadius,
+        color,
+        life: duration,
+        maxLife: duration,
+      });
+    }
+
+    function updateParticles(dt) {
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.life -= dt;
+        if (p.life <= 0) {
+          particles.splice(i, 1);
+          continue;
+        }
+        if (p.type === 'burst') {
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.vx *= Math.exp(-3.2 * dt);
+          p.vy *= Math.exp(-3.2 * dt);
+        }
+      }
+    }
+
+    function drawParticles() {
+      if (particles.length === 0) return;
+      ctx.save();
+      for (const p of particles) {
+        const t = 1 - p.life / p.maxLife;
+        const alpha = Math.max(0, 1 - t);
+        if (p.type === 'ripple') {
+          const radius = p.r + (p.endR - p.r) * t;
+          ctx.strokeStyle = p.color;
+          ctx.globalAlpha = alpha * 0.75;
+          ctx.lineWidth = 2.4 * (1 - t * 0.5);
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, radius, 0, Math.PI * 2);
+          ctx.stroke();
+        } else if (p.type === 'burst') {
+          ctx.fillStyle = p.color;
+          ctx.globalAlpha = alpha;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size * (1 - t * 0.4), 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+    }
+
     function drawBells() {
       ctx.save();
       for (const bell of bells) {
         ctx.save();
         ctx.translate(bell.x, bell.y);
 
-        // Subtle resonant halo when ringing
+        // Phase 13: Shrinking verdigris (#47A89A) radial progress arc when ringing
         if (bell.ringTimer > 0) {
           const ratio = bell.ringTimer / bell.maxRingTime;
-          ctx.strokeStyle = `rgba(64, 178, 168, ${(ratio * 0.65).toFixed(3)})`;
-          ctx.lineWidth = 3;
+          ctx.strokeStyle = 'rgba(71, 168, 154, 0.22)';
+          ctx.lineWidth = 4.5;
           ctx.beginPath();
-          ctx.arc(0, 0, bell.radius + 8 + (1 - ratio) * 14, 0, Math.PI * 2);
+          ctx.arc(0, 0, bell.radius + 7, 0, Math.PI * 2);
           ctx.stroke();
+
+          ctx.strokeStyle = '#47A89A';
+          ctx.lineWidth = 4.5;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.arc(0, 0, bell.radius + 7, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ratio);
+          ctx.stroke();
+          ctx.lineCap = 'butt';
         }
 
         // Soft ink shadow
@@ -516,6 +582,8 @@
             bell.ringTimer = bell.maxRingTime;
             pulse.hitBell = true;
             audioEngine.playBell(`${bell.note}4`, 1.75, 0.16);
+            spawnRipple(bell.x, bell.y, bell.radius, bell.radius + 46, '#1B3249', 0.72);
+            spawnRipple(bell.x, bell.y, bell.radius + 2, bell.radius + 32, '#47A89A', 0.55);
           }
         }
       }
@@ -900,6 +968,7 @@
         updateDashGhosts(dt);
         updateBells(dt);
         updateStrikerPulses(dt);
+        updateParticles(dt);
       }
     }
 
@@ -908,6 +977,7 @@
 
       if (gameState.mode === 'playing') {
         drawBells();
+        drawParticles();
         drawWake();
         drawStrikerPulses();
         drawDashGhosts();
