@@ -677,6 +677,48 @@
       spawnRipple(x, y, 10, 88, '#47A89A', 0.85);
     }
 
+    // Phase 16: Circle-to-line-segment gate collision blocking
+    function resolveGateCollisions() {
+      const halfThick = 5;
+      for (const gate of gates) {
+        if (gate.unlocked) continue;
+        const abx = gate.x2 - gate.x1;
+        const aby = gate.y2 - gate.y1;
+        const abLenSq = abx * abx + aby * aby;
+        if (abLenSq < 1e-6) continue;
+        const apx = player.x - gate.x1;
+        const apy = player.y - gate.y1;
+        const t = Math.max(0, Math.min(1, (apx * abx + apy * aby) / abLenSq));
+        const cx = gate.x1 + abx * t;
+        const cy = gate.y1 + aby * t;
+        const dx = player.x - cx;
+        const dy = player.y - cy;
+        const dist = Math.hypot(dx, dy);
+        const minDist = player.radius + halfThick;
+
+        if (dist < minDist) {
+          let nx = 0;
+          let ny = -1;
+          if (dist > 1e-5) {
+            nx = dx / dist;
+            ny = dy / dist;
+          } else {
+            const len = Math.sqrt(abLenSq);
+            nx = -aby / len;
+            ny = abx / len;
+          }
+          const push = minDist - dist;
+          player.x += nx * push;
+          player.y += ny * push;
+          const vn = player.vx * nx + player.vy * ny;
+          if (vn < 0) {
+            player.vx -= vn * nx;
+            player.vy -= vn * ny;
+          }
+        }
+      }
+    }
+
     function updateGates(dt) {
       for (const gate of gates) {
         if (gate.unlocked) {
@@ -968,6 +1010,9 @@
       if (player.x > maxX) { player.x = maxX; player.vx = 0; }
       if (player.y < minY) { player.y = minY; player.vy = 0; }
       if (player.y > maxY) { player.y = maxY; player.vy = 0; }
+
+      // Phase 16: Circle-to-line-segment collision with locked gates
+      resolveGateCollisions();
 
       // Smoothly aim brass azimuth needle toward cursor
       const targetAngle = Math.atan2(mouse.y - player.y, mouse.x - player.x);
