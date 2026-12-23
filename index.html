@@ -130,6 +130,50 @@
       }
     });
 
+    // Phase 5: Rhumb-Line Wake Trail
+    const wakeTrail = [];
+    const WAKE_MAX_POINTS = 28;
+    let wakeSampleTimer = 0;
+
+    function updateWake(dt) {
+      wakeSampleTimer += dt;
+      if (wakeSampleTimer >= 0.025) {
+        wakeSampleTimer = 0;
+        const speed = Math.hypot(player.vx, player.vy);
+        if (speed > 10) {
+          wakeTrail.push({ x: player.x, y: player.y, alpha: 1 });
+          if (wakeTrail.length > WAKE_MAX_POINTS) {
+            wakeTrail.shift();
+          }
+        }
+      }
+      for (let i = wakeTrail.length - 1; i >= 0; i--) {
+        wakeTrail[i].alpha -= dt * 1.1;
+        if (wakeTrail[i].alpha <= 0) {
+          wakeTrail.splice(i, 1);
+        }
+      }
+    }
+
+    function drawWake() {
+      if (wakeTrail.length < 2) return;
+      ctx.save();
+      for (let i = 1; i < wakeTrail.length; i++) {
+        const prev = wakeTrail[i - 1];
+        const curr = wakeTrail[i];
+        const ratio = i / wakeTrail.length;
+        ctx.strokeStyle = `rgba(27, 50, 73, ${(curr.alpha * ratio * 0.55).toFixed(3)})`;
+        ctx.lineWidth = 1.2 + ratio * 1.6;
+        ctx.setLineDash([4, 5]);
+        ctx.beginPath();
+        ctx.moveTo(prev.x, prev.y);
+        ctx.lineTo(curr.x, curr.y);
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
+
     function drawParchmentBackground() {
       // Base aged nautical parchment fill
       ctx.fillStyle = '#EEDCB8';
@@ -339,6 +383,7 @@
       gameState.time += dt;
       if (gameState.mode === 'playing') {
         updatePlayer(dt);
+        updateWake(dt);
       }
     }
 
@@ -346,6 +391,7 @@
       drawParchmentBackground();
 
       if (gameState.mode === 'playing') {
+        drawWake();
         drawPlayer();
       }
 
