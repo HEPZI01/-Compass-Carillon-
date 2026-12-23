@@ -657,6 +657,72 @@
       },
     ];
 
+    // Phase 15: Ink-burst particle helper & harmonic chord detection
+    function spawnInkBurst(x, y, count = 22) {
+      for (let i = 0; i < count; i++) {
+        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.28;
+        const speed = 60 + Math.random() * 145;
+        particles.push({
+          type: 'burst',
+          x,
+          y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          size: 2.5 + Math.random() * 3.5,
+          color: i % 3 === 0 ? '#47A89A' : i % 2 === 0 ? '#C9A24B' : '#1B3249',
+          life: 0.55 + Math.random() * 0.35,
+          maxLife: 0.9,
+        });
+      }
+      spawnRipple(x, y, 10, 88, '#47A89A', 0.85);
+    }
+
+    function updateGates(dt) {
+      for (const gate of gates) {
+        if (gate.unlocked) {
+          gate.unlockAnim = Math.min(1, gate.unlockAnim + dt * 1.4);
+          continue;
+        }
+        const allRinging = gate.requiredNotes.every((note) =>
+          bells.some((b) => b.note === note && b.ringTimer > 0)
+        );
+        if (allRinging && gate.requiredNotes.length > 0) {
+          gate.unlocked = true;
+          gate.unlockAnim = 0;
+          const mx = (gate.x1 + gate.x2) / 2;
+          const my = (gate.y1 + gate.y2) / 2;
+          playGateUnlockChord();
+          spawnInkBurst(mx, my, 26);
+          gameState.score += 100;
+        }
+      }
+    }
+
+    function drawHarmonicLinks() {
+      ctx.save();
+      const dashOffset = -gameState.time * 28;
+      for (const gate of gates) {
+        if (gate.unlocked) continue;
+        const mx = (gate.x1 + gate.x2) / 2;
+        const my = (gate.y1 + gate.y2) / 2;
+
+        for (const bell of bells) {
+          if (bell.ringTimer <= 0 || !gate.requiredNotes.includes(bell.note)) continue;
+          const ratio = bell.ringTimer / bell.maxRingTime;
+          ctx.strokeStyle = `rgba(201, 162, 75, ${(0.35 + ratio * 0.55).toFixed(3)})`;
+          ctx.lineWidth = 2;
+          ctx.setLineDash([6, 6]);
+          ctx.lineDashOffset = dashOffset;
+          ctx.beginPath();
+          ctx.moveTo(bell.x, bell.y);
+          ctx.lineTo(mx, my);
+          ctx.stroke();
+        }
+      }
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
+
     function drawGates() {
       ctx.save();
       for (const gate of gates) {
@@ -1065,6 +1131,7 @@
         updateWake(dt);
         updateDashGhosts(dt);
         updateBells(dt);
+        updateGates(dt);
         updateStrikerPulses(dt);
         updateParticles(dt);
       }
@@ -1074,6 +1141,7 @@
       drawParchmentBackground();
 
       if (gameState.mode === 'playing') {
+        drawHarmonicLinks();
         drawGates();
         drawBells();
         drawParticles();
