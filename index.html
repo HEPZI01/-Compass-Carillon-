@@ -56,6 +56,23 @@
     const BORDER_OUTER = 18;
     const BORDER_INNER = 26;
 
+    // Phase 2: Game State & Fixed-Timestep Loop
+    const gameState = {
+      mode: 'title', // 'title' | 'playing' | 'win' | 'lose'
+      level: 1,
+      dt: 0,
+      time: 0,
+      score: 0,
+      restartCount: 0,
+    };
+
+    const CHART_BOUNDS = {
+      minX: BORDER_INNER + 4,
+      maxX: LOGICAL_WIDTH - BORDER_INNER - 4,
+      minY: BORDER_INNER + 4,
+      maxY: LOGICAL_HEIGHT - BORDER_INNER - 4,
+    };
+
     function drawParchmentBackground() {
       // Base aged nautical parchment fill
       ctx.fillStyle = '#EEDCB8';
@@ -134,7 +151,40 @@
       ctx.restore();
     }
 
-    drawParchmentBackground();
+    function update(dt) {
+      gameState.dt = dt;
+      gameState.time += dt;
+    }
+
+    function render() {
+      drawParchmentBackground();
+
+      if (gameState.mode === 'title') {
+        ctx.save();
+        ctx.fillStyle = '#1B3249';
+        ctx.textAlign = 'center';
+        ctx.font = 'bold 42px Georgia, serif';
+        ctx.fillText('COMPASS CARILLON', LOGICAL_WIDTH / 2, LOGICAL_HEIGHT / 2 - 22);
+        ctx.font = 'italic 16px Georgia, serif';
+        ctx.fillStyle = 'rgba(27, 50, 73, 0.78)';
+        ctx.fillText('Click or press Enter / Space to begin', LOGICAL_WIDTH / 2, LOGICAL_HEIGHT / 2 + 16);
+        ctx.restore();
+      }
+    }
+
+    let lastTimestamp = 0;
+    function gameLoop(timestamp) {
+      if (!lastTimestamp) lastTimestamp = timestamp;
+      const rawDt = (timestamp - lastTimestamp) / 1000;
+      lastTimestamp = timestamp;
+      const dt = Math.min(Math.max(rawDt, 0), 0.05);
+
+      update(dt);
+      render();
+      requestAnimationFrame(gameLoop);
+    }
+
+    requestAnimationFrame(gameLoop);
   </script>
 </body>
 </html>
