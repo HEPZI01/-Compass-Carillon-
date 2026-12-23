@@ -84,6 +84,14 @@
       accel: 1050,
       drag: 4.8,
       aimAngle: -Math.PI / 2,
+      // Phase 6: Dual-Battery State Variables
+      batteries: [100, 100], // [Cell A, Cell B]
+      activeCell: 0,
+      dashActive: false,
+      sputterTimer: 0,
+      batteryRechargeRate: 34,
+      batteryDrainRate: 72,
+      rechargeSpeedThreshold: 35,
     };
 
     // Phase 4: Azimuth Needle & Mouse Aiming
@@ -296,6 +304,19 @@
       // Smoothly aim brass azimuth needle toward cursor
       const targetAngle = Math.atan2(mouse.y - player.y, mouse.x - player.x);
       player.aimAngle = lerpAngle(player.aimAngle, targetAngle, Math.min(1, dt * 16));
+
+      // Phase 6: Recharge batteries when below low speed threshold
+      if (!player.dashActive && speed < player.rechargeSpeedThreshold) {
+        const rate = player.batteryRechargeRate * dt;
+        if (player.batteries[0] < 100) {
+          player.batteries[0] = Math.min(100, player.batteries[0] + rate);
+        } else if (player.batteries[1] < 100) {
+          player.batteries[1] = Math.min(100, player.batteries[1] + rate);
+        }
+        if (player.batteries[player.activeCell] <= 0 && player.batteries[1 - player.activeCell] > 0) {
+          player.activeCell = 1 - player.activeCell;
+        }
+      }
     }
 
     function drawPlayer() {
