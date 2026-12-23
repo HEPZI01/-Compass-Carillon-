@@ -73,6 +73,39 @@
       maxY: LOGICAL_HEIGHT - BORDER_INNER - 4,
     };
 
+    // Phase 3: Player Rig & Movement Physics
+    const player = {
+      x: LOGICAL_WIDTH / 2,
+      y: LOGICAL_HEIGHT / 2,
+      vx: 0,
+      vy: 0,
+      radius: 16,
+      maxSpeed: 240,
+      accel: 1050,
+      drag: 4.8,
+    };
+
+    const keys = {};
+    window.addEventListener('keydown', (e) => {
+      const code = e.code;
+      keys[code] = true;
+      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(code)) {
+        e.preventDefault();
+      }
+      if (gameState.mode === 'title' && (code === 'Enter' || code === 'Space')) {
+        gameState.mode = 'playing';
+      }
+    });
+    window.addEventListener('keyup', (e) => {
+      keys[e.code] = false;
+    });
+
+    canvas.addEventListener('mousedown', (e) => {
+      if (gameState.mode === 'title' && e.button === 0) {
+        gameState.mode = 'playing';
+      }
+    });
+
     function drawParchmentBackground() {
       // Base aged nautical parchment fill
       ctx.fillStyle = '#EEDCB8';
@@ -151,13 +184,99 @@
       ctx.restore();
     }
 
+    function updatePlayer(dt) {
+      let ix = 0;
+      let iy = 0;
+      if (keys['KeyW'] || keys['ArrowUp']) iy -= 1;
+      if (keys['KeyS'] || keys['ArrowDown']) iy += 1;
+      if (keys['KeyA'] || keys['ArrowLeft']) ix -= 1;
+      if (keys['KeyD'] || keys['ArrowRight']) ix += 1;
+
+      if (ix !== 0 || iy !== 0) {
+        const len = Math.hypot(ix, iy);
+        ix /= len;
+        iy /= len;
+        player.vx += ix * player.accel * dt;
+        player.vy += iy * player.accel * dt;
+      }
+
+      // Water-like damping
+      const damping = Math.exp(-player.drag * dt);
+      player.vx *= damping;
+      player.vy *= damping;
+
+      // Clamp speed
+      const speed = Math.hypot(player.vx, player.vy);
+      if (speed > player.maxSpeed) {
+        player.vx = (player.vx / speed) * player.maxSpeed;
+        player.vy = (player.vy / speed) * player.maxSpeed;
+      }
+
+      player.x += player.vx * dt;
+      player.y += player.vy * dt;
+
+      // Clamp inside parchment chart bounds
+      const minX = CHART_BOUNDS.minX + player.radius;
+      const maxX = CHART_BOUNDS.maxX - player.radius;
+      const minY = CHART_BOUNDS.minY + player.radius;
+      const maxY = CHART_BOUNDS.maxY - player.radius;
+      if (player.x < minX) { player.x = minX; player.vx = 0; }
+      if (player.x > maxX) { player.x = maxX; player.vx = 0; }
+      if (player.y < minY) { player.y = minY; player.vy = 0; }
+      if (player.y > maxY) { player.y = maxY; player.vy = 0; }
+    }
+
+    function drawPlayer() {
+      ctx.save();
+      ctx.translate(player.x, player.y);
+
+      // Soft ink shadow
+      ctx.fillStyle = 'rgba(27, 50, 73, 0.20)';
+      ctx.beginPath();
+      ctx.arc(2, 4, player.radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Brass hull ring
+      ctx.fillStyle = '#C9A24B';
+      ctx.strokeStyle = '#1B3249';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, player.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Inner enamel dial
+      ctx.fillStyle = '#F7EED7';
+      ctx.beginPath();
+      ctx.arc(0, 0, player.radius - 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(27, 50, 73, 0.55)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      // Center pivot pin
+      ctx.fillStyle = '#1B3249';
+      ctx.beginPath();
+      ctx.arc(0, 0, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    }
+
     function update(dt) {
       gameState.dt = dt;
       gameState.time += dt;
+      if (gameState.mode === 'playing') {
+        updatePlayer(dt);
+      }
     }
 
     function render() {
       drawParchmentBackground();
+
+      if (gameState.mode === 'playing') {
+        drawPlayer();
+      }
 
       if (gameState.mode === 'title') {
         ctx.save();
