@@ -118,6 +118,7 @@
     }
 
     const keys = {};
+    let rightMouseDown = false;
     window.addEventListener('keydown', (e) => {
       const code = e.code;
       keys[code] = true;
@@ -132,9 +133,18 @@
       keys[e.code] = false;
     });
 
+    canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     canvas.addEventListener('mousedown', (e) => {
+      if (e.button === 2) {
+        rightMouseDown = true;
+      }
       if (gameState.mode === 'title' && e.button === 0) {
         gameState.mode = 'playing';
+      }
+    });
+    window.addEventListener('mouseup', (e) => {
+      if (e.button === 2) {
+        rightMouseDown = false;
       }
     });
 
@@ -261,31 +271,74 @@
     }
 
     function updatePlayer(dt) {
-      let ix = 0;
-      let iy = 0;
-      if (keys['KeyW'] || keys['ArrowUp']) iy -= 1;
-      if (keys['KeyS'] || keys['ArrowDown']) iy += 1;
-      if (keys['KeyA'] || keys['ArrowLeft']) ix -= 1;
-      if (keys['KeyD'] || keys['ArrowRight']) ix += 1;
-
-      if (ix !== 0 || iy !== 0) {
-        const len = Math.hypot(ix, iy);
-        ix /= len;
-        iy /= len;
-        player.vx += ix * player.accel * dt;
-        player.vy += iy * player.accel * dt;
+      // Phase 7: Sputter timer & Dash input
+      if (player.sputterTimer > 0) {
+        player.sputterTimer = Math.max(0, player.sputterTimer - dt);
       }
 
-      // Water-like damping
-      const damping = Math.exp(-player.drag * dt);
-      player.vx *= damping;
-      player.vy *= damping;
+      const wantsDash = Boolean(keys['ShiftLeft'] || keys['ShiftRight'] || rightMouseDown);
+      const hasCharge = player.batteries[0] > 0 || player.batteries[1] > 0;
+      player.dashActive = wantsDash && hasCharge && player.sputterTimer <= 0;
+
+      if (player.dashActive) {
+        // Ensure activeCell points to a cell with charge
+        if (player.batteries[player.activeCell] <= 0) {
+          player.activeCell = 1 - player.activeCell;
+        }
+        player.batteries[player.activeCell] = Math.max(
+          0,
+          player.batteries[player.activeCell] - player.batteryDrainRate * dt
+        );
+
+        // Switch cell when Cell A hits 0; sputter if both hit 0
+        if (player.batteries[player.activeCell] <= 0) {
+          const other = 1 - player.activeCell;
+          if (player.batteries[other] > 0) {
+            player.activeCell = other;
+          } else {
+            player.dashActive = false;
+            player.sputterTimer = 1.15;
+          }
+        }
+      }
+
+      const dashSpeed = 520;
+      const effectiveMaxSpeed = player.dashActive
+        ? dashSpeed
+        : player.sputterTimer > 0
+          ? player.maxSpeed * 0.45
+          : player.maxSpeed;
+
+      if (player.dashActive) {
+        player.vx = Math.cos(player.aimAngle) * dashSpeed;
+        player.vy = Math.sin(player.aimAngle) * dashSpeed;
+      } else {
+        let ix = 0;
+        let iy = 0;
+        if (keys['KeyW'] || keys['ArrowUp']) iy -= 1;
+        if (keys['KeyS'] || keys['ArrowDown']) iy += 1;
+        if (keys['KeyA'] || keys['ArrowLeft']) ix -= 1;
+        if (keys['KeyD'] || keys['ArrowRight']) ix += 1;
+
+        if (ix !== 0 || iy !== 0) {
+          const len = Math.hypot(ix, iy);
+          ix /= len;
+          iy /= len;
+          player.vx += ix * player.accel * dt;
+          player.vy += iy * player.accel * dt;
+        }
+
+        // Water-like damping
+        const damping = Math.exp(-player.drag * dt);
+        player.vx *= damping;
+        player.vy *= damping;
+      }
 
       // Clamp speed
       const speed = Math.hypot(player.vx, player.vy);
-      if (speed > player.maxSpeed) {
-        player.vx = (player.vx / speed) * player.maxSpeed;
-        player.vy = (player.vy / speed) * player.maxSpeed;
+      if (speed > effectiveMaxSpeed) {
+        player.vx = (player.vx / speed) * effectiveMaxSpeed;
+        player.vy = (player.vy / speed) * effectiveMaxSpeed;
       }
 
       player.x += player.vx * dt;
