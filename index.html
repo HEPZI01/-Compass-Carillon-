@@ -121,7 +121,107 @@
         osc1.stop(now + duration + 0.05);
         osc2.stop(now + duration + 0.05);
       },
+
+      // Phase 10: Mute toggle & sound helpers
+      toggleMute() {
+        this.muted = !this.muted;
+        return this.muted;
+      },
+
+      playGateUnlockChord() {
+        if (this.muted) return;
+        this.init();
+        const notes = ['C4', 'E4', 'G4', 'B4'];
+        notes.forEach((n, idx) => {
+          setTimeout(() => this.playBell(n, 1.8, 0.13), idx * 95);
+        });
+      },
+
+      playStormHit() {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        const filter = this.ctx.createBiquadFilter();
+
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(118, now);
+        osc.frequency.exponentialRampToValueAtTime(42, now + 0.32);
+
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(340, now);
+        filter.frequency.exponentialRampToValueAtTime(90, now + 0.32);
+
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(0.22, now + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.36);
+
+        osc.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+
+        osc.start(now);
+        osc.stop(now + 0.4);
+      },
     };
+
+    function playGateUnlockChord() {
+      audioEngine.playGateUnlockChord();
+    }
+
+    function playStormHit() {
+      audioEngine.playStormHit();
+    }
+
+    const MUTE_BUTTON = { x: LOGICAL_WIDTH - 52, y: 48, r: 16 };
+
+    function drawMuteButton() {
+      ctx.save();
+      ctx.translate(MUTE_BUTTON.x, MUTE_BUTTON.y);
+      ctx.fillStyle = audioEngine.muted ? 'rgba(184, 74, 57, 0.18)' : 'rgba(201, 162, 75, 0.22)';
+      ctx.strokeStyle = '#1B3249';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, MUTE_BUTTON.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Speaker icon
+      ctx.fillStyle = '#1B3249';
+      ctx.beginPath();
+      ctx.moveTo(-6, -3);
+      ctx.lineTo(-2, -3);
+      ctx.lineTo(2, -7);
+      ctx.lineTo(2, 7);
+      ctx.lineTo(-2, 3);
+      ctx.lineTo(-6, 3);
+      ctx.closePath();
+      ctx.fill();
+
+      if (audioEngine.muted) {
+        ctx.strokeStyle = '#B84A39';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(4, -5);
+        ctx.lineTo(9, 5);
+        ctx.moveTo(9, -5);
+        ctx.lineTo(4, 5);
+        ctx.stroke();
+      } else {
+        ctx.strokeStyle = '#1B3249';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(2, 0, 5, -0.7, 0.7);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(2, 0, 8, -0.7, 0.7);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
 
     const CHART_BOUNDS = {
       minX: BORDER_INNER + 4,
@@ -183,9 +283,12 @@
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(code)) {
         e.preventDefault();
       }
+      if (code === 'KeyM' && !e.repeat) {
+        audioEngine.toggleMute();
+      }
       if (gameState.mode === 'title' && (code === 'Enter' || code === 'Space')) {
         gameState.mode = 'playing';
-        audioEngine.playBell('C4', 1.4, 0.14);
+        playGateUnlockChord();
       }
     });
     window.addEventListener('keyup', (e) => {
@@ -195,12 +298,17 @@
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     canvas.addEventListener('mousedown', (e) => {
       audioEngine.init();
+      updateMousePos(e);
+      if (e.button === 0 && Math.hypot(mouse.x - MUTE_BUTTON.x, mouse.y - MUTE_BUTTON.y) <= MUTE_BUTTON.r + 2) {
+        audioEngine.toggleMute();
+        return;
+      }
       if (e.button === 2) {
         rightMouseDown = true;
       }
       if (gameState.mode === 'title' && e.button === 0) {
         gameState.mode = 'playing';
-        audioEngine.playBell('C4', 1.4, 0.14);
+        playGateUnlockChord();
       }
     });
     window.addEventListener('mouseup', (e) => {
@@ -642,6 +750,8 @@
         ctx.fillText('Click or press Enter / Space to begin', LOGICAL_WIDTH / 2, LOGICAL_HEIGHT / 2 + 16);
         ctx.restore();
       }
+
+      drawMuteButton();
     }
 
     let lastTimestamp = 0;
