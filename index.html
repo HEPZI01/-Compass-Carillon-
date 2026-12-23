@@ -66,6 +66,63 @@
       restartCount: 0,
     };
 
+    // Phase 9: Web Audio API Bell Synthesizer
+    const BELL_NOTES = {
+      C4: 261.63,
+      E4: 329.63,
+      G4: 392.00,
+      B4: 493.88,
+    };
+
+    const audioEngine = {
+      ctx: null,
+      muted: false,
+
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) {
+            this.ctx = new AudioCtx();
+          }
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+      },
+
+      playBell(noteName, duration = 1.6, gainLevel = 0.16) {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const freq = typeof noteName === 'number' ? noteName : BELL_NOTES[noteName] || BELL_NOTES.C4;
+        const now = this.ctx.currentTime;
+
+        const osc1 = this.ctx.createOscillator();
+        const osc2 = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+
+        osc1.type = 'sine';
+        osc1.frequency.setValueAtTime(freq, now);
+
+        osc2.type = 'triangle';
+        osc2.frequency.setValueAtTime(freq * 1.003, now);
+
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(gainLevel, now + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+        osc1.connect(gain);
+        osc2.connect(gain);
+        gain.connect(this.ctx.destination);
+
+        osc1.start(now);
+        osc2.start(now);
+        osc1.stop(now + duration + 0.05);
+        osc2.stop(now + duration + 0.05);
+      },
+    };
+
     const CHART_BOUNDS = {
       minX: BORDER_INNER + 4,
       maxX: LOGICAL_WIDTH - BORDER_INNER - 4,
@@ -120,6 +177,7 @@
     const keys = {};
     let rightMouseDown = false;
     window.addEventListener('keydown', (e) => {
+      audioEngine.init();
       const code = e.code;
       keys[code] = true;
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(code)) {
@@ -127,6 +185,7 @@
       }
       if (gameState.mode === 'title' && (code === 'Enter' || code === 'Space')) {
         gameState.mode = 'playing';
+        audioEngine.playBell('C4', 1.4, 0.14);
       }
     });
     window.addEventListener('keyup', (e) => {
@@ -135,11 +194,13 @@
 
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     canvas.addEventListener('mousedown', (e) => {
+      audioEngine.init();
       if (e.button === 2) {
         rightMouseDown = true;
       }
       if (gameState.mode === 'title' && e.button === 0) {
         gameState.mode = 'playing';
+        audioEngine.playBell('C4', 1.4, 0.14);
       }
     });
     window.addEventListener('mouseup', (e) => {
