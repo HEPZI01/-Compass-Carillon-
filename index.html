@@ -959,27 +959,63 @@
       player.sputterTimer = 0;
 
       // Populate level layout
-      player.x = LOGICAL_WIDTH / 2;
-      player.y = 435;
       bells.length = 0;
-      bells.push(
-        { id: 0, x: 360, y: 290, note: 'C', radius: 26, ringTimer: 0, maxRingTime: 4.5 },
-        { id: 1, x: 480, y: 245, note: 'E', radius: 26, ringTimer: 0, maxRingTime: 4.5 },
-        { id: 2, x: 600, y: 290, note: 'G', radius: 26, ringTimer: 0, maxRingTime: 4.5 }
-      );
-      gates = [
-        {
-          id: 0,
-          x1: 350,
-          y1: 150,
-          x2: 610,
-          y2: 150,
-          requiredNotes: ['C', 'E', 'G'],
-          unlocked: false,
-          unlockAnim: 0,
-        },
-      ];
-      beacon = { x: LOGICAL_WIDTH / 2, y: 78, radius: 22, angle: 0 };
+      if (levelNum === 2) {
+        // Phase 21: Level 2 — The Declination Squall (Multi-Node Layout)
+        player.x = LOGICAL_WIDTH / 2;
+        player.y = 468;
+        bells.push(
+          { id: 0, x: 165, y: 390, note: 'C', radius: 24, ringTimer: 0, maxRingTime: 4.5 },
+          { id: 1, x: 795, y: 390, note: 'G', radius: 24, ringTimer: 0, maxRingTime: 4.5 },
+          { id: 2, x: 185, y: 205, note: 'E', radius: 24, ringTimer: 0, maxRingTime: 4.5 },
+          { id: 3, x: 775, y: 205, note: 'B', radius: 24, ringTimer: 0, maxRingTime: 4.5 }
+        );
+        gates = [
+          {
+            id: 0,
+            x1: 310,
+            y1: 300,
+            x2: 650,
+            y2: 300,
+            requiredNotes: ['C', 'G'],
+            unlocked: false,
+            unlockAnim: 0,
+          },
+          {
+            id: 1,
+            x1: 330,
+            y1: 145,
+            x2: 630,
+            y2: 145,
+            requiredNotes: ['C', 'E', 'G', 'B'],
+            unlocked: false,
+            unlockAnim: 0,
+          },
+        ];
+        beacon = { x: LOGICAL_WIDTH / 2, y: 74, radius: 22, angle: 0 };
+      } else {
+        // Level 1 — The Calm Lagoon
+        player.x = LOGICAL_WIDTH / 2;
+        player.y = 435;
+        bells.push(
+          { id: 0, x: 360, y: 290, note: 'C', radius: 26, ringTimer: 0, maxRingTime: 4.5 },
+          { id: 1, x: 480, y: 245, note: 'E', radius: 26, ringTimer: 0, maxRingTime: 4.5 },
+          { id: 2, x: 600, y: 290, note: 'G', radius: 26, ringTimer: 0, maxRingTime: 4.5 }
+        );
+        gates = [
+          {
+            id: 0,
+            x1: 350,
+            y1: 150,
+            x2: 610,
+            y2: 150,
+            requiredNotes: ['C', 'E', 'G'],
+            unlocked: false,
+            unlockAnim: 0,
+          },
+        ];
+        beacon = { x: LOGICAL_WIDTH / 2, y: 78, radius: 22, angle: 0 };
+      }
     }
 
     // Phase 19: Level 1 Cartographer Guide Lines (The Calm Lagoon)
