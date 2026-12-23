@@ -287,10 +287,18 @@
         audioEngine.toggleMute();
       }
       if (gameState.mode === 'title' && (code === 'Enter' || code === 'Space')) {
+        loadLevel(1);
         gameState.mode = 'playing';
         playGateUnlockChord();
       } else if (gameState.mode === 'playing' && code === 'Space' && !e.repeat) {
         fireStrikerPulse();
+      } else if ((gameState.mode === 'win' || gameState.mode === 'lose') && (code === 'Enter' || code === 'KeyR') && !e.repeat) {
+        gameState.restartCount += 1;
+        loadLevel(gameState.level);
+        gameState.mode = 'playing';
+      } else if (gameState.mode === 'playing' && code === 'KeyR' && !e.repeat) {
+        gameState.restartCount += 1;
+        loadLevel(gameState.level);
       }
     });
     window.addEventListener('keyup', (e) => {
@@ -309,6 +317,7 @@
         rightMouseDown = true;
       }
       if (gameState.mode === 'title' && e.button === 0) {
+        loadLevel(1);
         gameState.mode = 'playing';
         playGateUnlockChord();
       } else if (gameState.mode === 'playing' && e.button === 0) {
@@ -915,6 +924,54 @@
       ctx.fill();
 
       ctx.restore();
+    }
+
+    // Phase 18: Level Loader & Reset Function
+    let storms = [];
+
+    function loadLevel(levelNum) {
+      gameState.level = levelNum;
+      gameState.time = 0;
+      completionTime = 0;
+
+      // Reset transient arrays
+      wakeTrail.length = 0;
+      dashGhosts.length = 0;
+      strikerPulses.length = 0;
+      particles.length = 0;
+      storms = [];
+
+      // Reset player
+      player.vx = 0;
+      player.vy = 0;
+      player.aimAngle = -Math.PI / 2;
+      player.batteries = [100, 100];
+      player.activeCell = 0;
+      player.dashActive = false;
+      player.sputterTimer = 0;
+
+      // Populate level layout
+      player.x = LOGICAL_WIDTH / 2;
+      player.y = 435;
+      bells.length = 0;
+      bells.push(
+        { id: 0, x: 360, y: 290, note: 'C', radius: 26, ringTimer: 0, maxRingTime: 4.5 },
+        { id: 1, x: 480, y: 245, note: 'E', radius: 26, ringTimer: 0, maxRingTime: 4.5 },
+        { id: 2, x: 600, y: 290, note: 'G', radius: 26, ringTimer: 0, maxRingTime: 4.5 }
+      );
+      gates = [
+        {
+          id: 0,
+          x1: 350,
+          y1: 150,
+          x2: 610,
+          y2: 150,
+          requiredNotes: ['C', 'E', 'G'],
+          unlocked: false,
+          unlockAnim: 0,
+        },
+      ];
+      beacon = { x: LOGICAL_WIDTH / 2, y: 78, radius: 22, angle: 0 };
     }
 
     function drawParchmentBackground() {
