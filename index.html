@@ -1800,12 +1800,15 @@
         ctx.fillStyle = '#1B3249';
         ctx.textAlign = 'center';
         ctx.font = 'bold 34px Georgia, serif';
-        ctx.fillText('BEACON REACHED', LOGICAL_WIDTH / 2, LOGICAL_HEIGHT / 2 - 22);
+        ctx.fillText('CHART CLEARED', LOGICAL_WIDTH / 2, LOGICAL_HEIGHT / 2 - 22);
         ctx.font = '18px Georgia, serif';
         ctx.fillText(`Time: ${completionTime.toFixed(1)}s`, LOGICAL_WIDTH / 2, LOGICAL_HEIGHT / 2 + 16);
         ctx.font = 'italic 14px Georgia, serif';
         ctx.fillStyle = 'rgba(27, 50, 73, 0.8)';
-        ctx.fillText('Press R or Enter to sail again', LOGICAL_WIDTH / 2, LOGICAL_HEIGHT / 2 + 48);
+        const prompt = gameState.level === 1
+          ? 'Press Enter for Chart II  •  R to Replay'
+          : 'Press R or Enter to Replay Chart II';
+        ctx.fillText(prompt, LOGICAL_WIDTH / 2, LOGICAL_HEIGHT / 2 + 48);
         ctx.restore();
       }
 
